@@ -1,11 +1,11 @@
 package com.starfix.giveaway.mc;
 
 import com.starfix.giveaway.core.Games;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 /** The /gw control panel. */
 public class MenuScreen extends Screen {
@@ -14,7 +14,7 @@ public class MenuScreen extends Screen {
     private static final String[] DEFAULTS = {"$100M", "60", "", ""};
 
     public MenuScreen() {
-        super(Text.literal("Starfix's Giveaway Mod"));
+        super(Component.literal("Starfix's Giveaway Mod"));
     }
 
     private int top() {
@@ -26,54 +26,54 @@ public class MenuScreen extends Screen {
         int x = width / 2 - 60, y = top();
         for (int i = 0; i < KEYS.length; i++) {
             String key = KEYS[i];
-            TextFieldWidget field = new TextFieldWidget(textRenderer, x, y + i * 22, 180, 18, Text.literal(LABELS[i]));
+            EditBox field = new EditBox(font, x, y + i * 22, 180, 18, Component.literal(LABELS[i]));
             field.setMaxLength(200);
-            field.setText(GiveawayMod.setting(key, DEFAULTS[i]));
-            field.setChangedListener(value -> GiveawayMod.SETTINGS.setProperty(key, value));
-            addDrawableChild(field);
+            field.setValue(GiveawayMod.setting(key, DEFAULTS[i]));
+            field.setResponder(value -> GiveawayMod.SETTINGS.setProperty(key, value));
+            addRenderableWidget(field);
         }
         y += 92;
-        addDrawableChild(ButtonWidget.builder(gameLabel(), b -> {
+        addRenderableWidget(Button.builder(gameLabel(), b -> {
             int next = (GiveawayMod.gameId() + 1) % Games.NAMES.length;
             GiveawayMod.SETTINGS.setProperty("game", String.valueOf(next));
             b.setMessage(gameLabel());
-        }).dimensions(width / 2 - 150, y, 300, 20).build());
+        }).bounds(width / 2 - 150, y, 300, 20).build());
 
-        addDrawableChild(ButtonWidget.builder(Text.literal("Open giveaway"), b -> {
+        addRenderableWidget(Button.builder(Component.literal("Open giveaway"), b -> {
             GiveawayMod.save();
             GiveawayMod.openEntries();
-            close();
-        }).dimensions(width / 2 - 150, y + 24, 148, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Start game now"), b -> {
+            onClose();
+        }).bounds(width / 2 - 150, y + 24, 148, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Start game now"), b -> {
             GiveawayMod.save();
-            GiveawayMod.draw(client);
-        }).dimensions(width / 2 + 2, y + 24, 148, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Add 10 test players"), b -> {
+            GiveawayMod.draw(minecraft);
+        }).bounds(width / 2 + 2, y + 24, 148, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Add 10 test players"), b -> {
             int from = GiveawayMod.ENTRIES.size();
             for (int i = from + 1; i <= from + 10; i++) {
                 GiveawayMod.ENTRIES.chat("test:" + i, "Test" + i, "!join Test" + i, System.currentTimeMillis());
             }
-        }).dimensions(width / 2 - 150, y + 48, 148, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Cancel giveaway"), b -> GiveawayMod.cancel())
-            .dimensions(width / 2 + 2, y + 48, 148, 20).build());
+        }).bounds(width / 2 - 150, y + 48, 148, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Cancel giveaway"), b -> GiveawayMod.cancel())
+            .bounds(width / 2 + 2, y + 48, 148, 20).build());
     }
 
-    private Text gameLabel() {
-        return Text.literal("Game: " + Games.NAMES[GiveawayMod.gameId()]);
+    private Component gameLabel() {
+        return Component.literal("Game: " + Games.NAMES[GiveawayMod.gameId()]);
     }
 
     @Override
-    public void render(DrawContext g, int mouseX, int mouseY, float delta) {
-        super.render(g, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(g, mouseX, mouseY, delta);
         int y = top();
-        g.drawCenteredTextWithShadow(textRenderer, title, width / 2, y - 14, 0xFFFFD43C);
+        g.centeredText(font, title, width / 2, y - 14, 0xFFFFD43C);
         for (int i = 0; i < LABELS.length; i++) {
-            g.drawTextWithShadow(textRenderer, LABELS[i], width / 2 - 170, y + i * 22 + 5, 0xFFDDDDDD);
+            g.text(font, LABELS[i], width / 2 - 170, y + i * 22 + 5, 0xFFDDDDDD);
         }
-        String status = "Players: " + GiveawayMod.ENTRIES.size();
+        String status = "Players: " + GiveawayMod.ENTRIES.size() + "  " + GiveawayMod.notice;
         if (GiveawayMod.twitch != null) status += "  |  Twitch: " + GiveawayMod.twitch.status();
         if (GiveawayMod.youtube != null) status += "  |  YouTube: " + GiveawayMod.youtube.status();
-        g.drawCenteredTextWithShadow(textRenderer, status, width / 2, y + 166, 0xFF55DDFF);
+        g.centeredText(font, status, width / 2, y + 166, 0xFF55DDFF);
     }
 
     @Override
@@ -82,7 +82,7 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 }

@@ -1,6 +1,6 @@
 # Starfix's Giveaway Mod
 
-Client-side Fabric mod for Minecraft 1.21.11. Needs Fabric Loader 0.18.1+ and Fabric API.
+Client-side Fabric mod for Minecraft 26.3. Needs Fabric Loader 0.19.5+ and Fabric API.
 
 ## Build on GitHub (nothing to install)
 1. Create a new repository on github.com.
@@ -8,7 +8,7 @@ Client-side Fabric mod for Minecraft 1.21.11. Needs Fabric Loader 0.18.1+ and Fa
 3. Check that `.github/workflows/build.yml` is there. If it is not, use "Add file" > "Create new file",
    type that path as the name and paste the file's contents.
 4. Open the "Actions" tab, wait for the build, and download `starfix-giveaway-mod` at the bottom of the run.
-5. Unzip it and put `starfix-giveaway-mod-1.0.0.jar` (not `-sources`) in your `mods` folder with Fabric API.
+5. Unzip it and put `starfix-giveaway-mod-1.0.0+26.3.jar` (not `-sources`) in your `mods` folder with Fabric API.
 
 If the build is red, open the failed step and copy the error lines.
 

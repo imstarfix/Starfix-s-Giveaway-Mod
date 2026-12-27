@@ -4,9 +4,9 @@ import com.starfix.giveaway.core.Actor;
 import com.starfix.giveaway.core.Game;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 /** Full screen show. Esc closes it. */
 public class GameScreen extends Screen {
@@ -16,13 +16,13 @@ public class GameScreen extends Screen {
     private boolean announced;
 
     public GameScreen(Game game, String prize) {
-        super(Text.literal(game.title));
+        super(Component.literal(game.title));
         this.game = game;
         this.prize = prize;
     }
 
     @Override
-    public void render(DrawContext g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         long now = System.nanoTime();
         double left = Math.min(0.25, (now - last) / 1e9);
         last = now;
@@ -35,9 +35,9 @@ public class GameScreen extends Screen {
         }
 
         float k = Math.min(width / (float) Game.W, height / (float) Game.H);
-        g.getMatrices().pushMatrix();
-        g.getMatrices().translate((width - Game.W * k) / 2, (height - Game.H * k) / 2);
-        g.getMatrices().scale(k, k);
+        g.pose().pushMatrix();
+        g.pose().translate((width - Game.W * k) / 2, (height - Game.H * k) / 2);
+        g.pose().scale(k, k);
 
         List<Game.Shape> shapes = new ArrayList<>();
         game.background(shapes);
@@ -70,29 +70,29 @@ public class GameScreen extends Screen {
             label(g, "Name copied - press Esc to close", 320, 290, 0.8, 0xFFAAAAAA);
             if (!announced) {
                 announced = true;
-                client.keyboard.setClipboard(game.winner.name);
+                minecraft.keyboardHandler.setClipboard(game.winner.name);
             }
         }
-        g.getMatrices().popMatrix();
+        g.pose().popMatrix();
     }
 
-    private void character(DrawContext g, String name, float x, float y, float scale) {
-        g.getMatrices().pushMatrix();
-        g.getMatrices().translate(x, y);
-        g.getMatrices().scale(scale, scale);
+    private void character(GuiGraphicsExtractor g, String name, float x, float y, float scale) {
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(scale, scale);
         Skins.draw(g, name);
-        g.getMatrices().popMatrix();
+        g.pose().popMatrix();
     }
 
-    private void label(DrawContext g, String s, double x, double y, double size, int color) {
-        g.getMatrices().pushMatrix();
-        g.getMatrices().translate((float) x, (float) y);
-        g.getMatrices().scale((float) size, (float) size);
-        g.drawCenteredTextWithShadow(textRenderer, s, 0, -4, color);
-        g.getMatrices().popMatrix();
+    private void label(GuiGraphicsExtractor g, String s, double x, double y, double size, int color) {
+        g.pose().pushMatrix();
+        g.pose().translate((float) x, (float) y);
+        g.pose().scale((float) size, (float) size);
+        g.centeredText(font, s, 0, -4, color);
+        g.pose().popMatrix();
     }
 
-    private void draw(DrawContext g, List<Game.Shape> shapes) {
+    private void draw(GuiGraphicsExtractor g, List<Game.Shape> shapes) {
         for (Game.Shape s : shapes) {
             int x = (int) Math.round(s.x()), y = (int) Math.round(s.y());
             switch (s.kind()) {
@@ -110,7 +110,7 @@ public class GameScreen extends Screen {
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 }

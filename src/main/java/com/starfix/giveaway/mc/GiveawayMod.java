@@ -15,19 +15,20 @@ import java.util.List;
 import java.util.Properties;
 import java.util.Random;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 
 public class GiveawayMod implements ClientModInitializer {
     static final Entries ENTRIES = new Entries();
     static final Properties SETTINGS = new Properties();
     static long deadline;
+    static String notice = "";
     static boolean open;
     static ChatSource twitch, youtube;
     private static boolean openMenu;
@@ -36,18 +37,18 @@ public class GiveawayMod implements ClientModInitializer {
     public void onInitializeClient() {
         load();
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) ->
-            dispatcher.register(ClientCommandManager.literal("gw").executes(c -> {
+            dispatcher.register(ClientCommands.literal("gw").executes(c -> {
                 openMenu = true; // opened on the next tick, after the chat screen has closed
                 return 1;
             })));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (openMenu) {
                 openMenu = false;
-                client.setScreen(new MenuScreen());
+                client.gui.setScreen(new MenuScreen());
             }
             if (open && System.currentTimeMillis() >= deadline) draw(client);
         });
-        HudElementRegistry.addLast(Identifier.of("starfix_giveaway", "panel"), (context, tick) -> panel(context));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("starfix_giveaway", "panel"), (context, tick) -> panel(context));
     }
 
     static String setting(String key, String fallback) {
@@ -87,7 +88,8 @@ public class GiveawayMod implements ClientModInitializer {
         ENTRIES.clear();
         open = true;
         deadline = System.currentTimeMillis() + Math.max(10, number("seconds", 60)) * 1000L;
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
+        notice = "";
         ChatSource.Listener listener = (viewer, name, text) -> client.execute(() -> {
             if (open) ENTRIES.chat(viewer, name, text, System.currentTimeMillis());
         });
@@ -114,42 +116,42 @@ public class GiveawayMod implements ClientModInitializer {
     }
 
     /** Closes entries and plays the game. Running it again with the same players is a reroll. */
-    static void draw(MinecraftClient client) {
+    static void draw(Minecraft client) {
         open = false;
         stopChats();
         List<String> names = ENTRIES.names();
         if (names.isEmpty()) {
-            if (client.player != null) {
-                client.player.sendMessage(net.minecraft.text.Text.literal("[Giveaway] Nobody joined."), false);
-            }
+            notice = "Nobody joined.";
+            client.gui.setScreen(new MenuScreen());
             return;
         }
         Game game = Games.create(number("game", 0), names, new Random());
-        client.setScreen(new GameScreen(game, setting("prize", "")));
+        notice = "";
+        client.gui.setScreen(new GameScreen(game, setting("prize", "")));
     }
 
-    private static void panel(DrawContext g) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (!open || client.currentScreen instanceof GameScreen) return;
-        var font = client.textRenderer;
+    private static void panel(GuiGraphicsExtractor g) {
+        Minecraft client = Minecraft.getInstance();
+        if (!open || client.gui.screen() instanceof GameScreen) return;
+        var font = client.font;
         long now = System.currentTimeMillis();
         long left = Math.max(0, (deadline - now + 999) / 1000);
         List<Entries.Entry> list = ENTRIES.list();
         int shown = Math.min(6, list.size());
 
         g.fill(4, 4, 174, 76 + shown * 10, 0xC0101018);
-        g.drawTextWithShadow(font, "GIVEAWAY", 8, 8, 0xFF55DDFF);
+        g.text(font, "GIVEAWAY", 8, 8, 0xFF55DDFF);
         String count = String.valueOf(list.size());
-        g.drawTextWithShadow(font, count, 170 - font.getWidth(count), 8, 0xFFAAAAAA);
-        g.getMatrices().pushMatrix();
-        g.getMatrices().translate(8, 20);
-        g.getMatrices().scale(2, 2);
-        g.drawTextWithShadow(font, left / 60 + ":" + String.format("%02d", left % 60), 0, 0, 0xFFFFFFFF);
-        g.getMatrices().popMatrix();
-        g.drawTextWithShadow(font, "Type in chat", 68, 20, 0xFFCCCCCC);
-        g.drawTextWithShadow(font, "!join <username>", 68, 30, 0xFF55DDFF);
-        g.drawTextWithShadow(font, "Prize: " + setting("prize", ""), 8, 42, 0xFFFFDD55);
-        g.drawTextWithShadow(font, "Game: " + Games.NAMES[gameId()], 8, 52, 0xFFFFFFFF);
+        g.text(font, count, 170 - font.width(count), 8, 0xFFAAAAAA);
+        g.pose().pushMatrix();
+        g.pose().translate(8, 20);
+        g.pose().scale(2, 2);
+        g.text(font, left / 60 + ":" + String.format("%02d", left % 60), 0, 0, 0xFFFFFFFF);
+        g.pose().popMatrix();
+        g.text(font, "Type in chat", 68, 20, 0xFFCCCCCC);
+        g.text(font, "!join <username>", 68, 30, 0xFF55DDFF);
+        g.text(font, "Prize: " + setting("prize", ""), 8, 42, 0xFFFFDD55);
+        g.text(font, "Game: " + Games.NAMES[gameId()], 8, 52, 0xFFFFFFFF);
         double total = Math.max(10, number("seconds", 60)) * 1000.0;
         g.fill(8, 63, 170, 65, 0xFF333344);
         g.fill(8, 63, 8 + (int) (162 * Math.max(0, deadline - now) / total), 65, 0xFF55DDFF);
@@ -157,12 +159,12 @@ public class GiveawayMod implements ClientModInitializer {
             Entries.Entry e = list.get(list.size() - 1 - i);
             long ago = (now - e.at()) / 1000;
             String age = ago < 3 ? "now" : ago < 60 ? ago + "s" : ago / 60 + "m";
-            g.drawTextWithShadow(font, e.name(), 8, 70 + i * 10, 0xFFFFFFFF);
-            g.drawTextWithShadow(font, age, 170 - font.getWidth(age), 70 + i * 10, 0xFF888888);
+            g.text(font, e.name(), 8, 70 + i * 10, 0xFFFFFFFF);
+            g.text(font, age, 170 - font.width(age), 70 + i * 10, 0xFF888888);
         }
         if (list.size() > shown) {
             String more = "+" + (list.size() - shown) + " more";
-            g.drawTextWithShadow(font, more, 170 - font.getWidth(more), 70 + shown * 10, 0xFF888888);
+            g.text(font, more, 170 - font.width(more), 70 + shown * 10, 0xFF888888);
         }
     }
 

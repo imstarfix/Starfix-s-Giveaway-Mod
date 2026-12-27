@@ -9,12 +9,12 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 
 /** Downloads skins by name (from mc-heads.net) and draws the front of the character. */
 final class Skins {
@@ -28,7 +28,7 @@ final class Skins {
     private static int counter;
 
     /** Draws a 16x32 character whose feet are at (0, 0). Render thread only. */
-    static void draw(DrawContext g, String name) {
+    static void draw(GuiGraphicsExtractor g, String name) {
         String key = name.toLowerCase(Locale.ROOT);
         if (!CACHE.containsKey(key)) {
             CACHE.put(key, null);
@@ -49,11 +49,11 @@ final class Skins {
         part(g, s, 0, -12, modern ? 20 : 4, modern ? 52 : 20, 4, 12);
     }
 
-    private static void part(DrawContext g, Skin s, int x, int y, int u, int v, int w, int h) {
-        g.drawTexture(RenderPipelines.GUI_TEXTURED, s.id, x, y, u, v, w, h, 64, s.height);
+    private static void part(GuiGraphicsExtractor g, Skin s, int x, int y, int u, int v, int w, int h) {
+        g.blit(RenderPipelines.GUI_TEXTURED, s.id, x, y, u, v, w, h, 64, s.height);
     }
 
-    private static void placeholder(DrawContext g, String key) {
+    private static void placeholder(GuiGraphicsExtractor g, String key) {
         int shirt = 0xFF000000 | (key.hashCode() & 0x7F7F7F) | 0x404040;
         g.fill(-4, -32, 4, -24, 0xFFD8A878);
         g.fill(-8, -24, 8, -12, shirt);
@@ -66,7 +66,7 @@ final class Skins {
             .timeout(Duration.ofSeconds(15)).header("User-Agent", "StarfixGiveawayMod").build();
         HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray()).thenAccept(response -> {
             if (response.statusCode() != 200) return;
-            MinecraftClient client = MinecraftClient.getInstance();
+            Minecraft client = Minecraft.getInstance();
             client.execute(() -> {
                 try {
                     NativeImage image = NativeImage.read(new ByteArrayInputStream(response.body()));
@@ -74,9 +74,9 @@ final class Skins {
                         image.close();
                         return;
                     }
-                    Identifier id = Identifier.of("starfix_giveaway", "skin/" + counter++);
-                    client.getTextureManager().registerTexture(id,
-                        new NativeImageBackedTexture(() -> id.toString(), image));
+                    Identifier id = Identifier.fromNamespaceAndPath("starfix_giveaway", "skin/" + counter++);
+                    client.getTextureManager().register(id,
+                        new DynamicTexture(() -> id.toString(), image));
                     CACHE.put(name, new Skin(id, image.getHeight()));
                 } catch (Exception e) {
                     System.err.println("Skin failed for " + name + ": " + e.getMessage());
